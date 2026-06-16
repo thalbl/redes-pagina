@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Revisão Interativa - Redes P2 (UFRJ)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Fundo Neutro Quente (stone-50), Textos (stone-800), Destaques em Azul Céu (sky-700), Verde Musgo (emerald-700) e Âmbar Quente (amber-600) para criar contraste sem agredir a visão. -->
+    <!-- Application Structure Plan: O aplicativo adota um layout de "Dashboard de Estudo" com navegação lateral (ou superior em dispositivos móveis). Esta estrutura foi escolhida para evitar a rolagem infinita de um documento longo e linear. O conteúdo foi fragmentado em "Módulos" lógicos (Transporte, Dados, Controle, Enlace e Dicas), permitindo que o aluno isole o contexto do estudo. Elementos interativos (revelação de pegadinhas, gráficos dinâmicos) foram adicionados para transformar a leitura passiva em engajamento ativo, facilitando a memorização. -->
+    <!-- Visualization & Content Choices: 
+    1. Comportamento do TCP (Mudança/Informar): Gráfico de Linha (Chart.js) simulando o "Dente de Serra". Interação: Atualização visual. Justificativa: A visualização gráfica da Janela de Congestionamento é muito mais didática que a descrição textual.
+    2. Eficiência ALOHA (Informar): Gráfico de Linha (Chart.js) comparando o número de nós e evidenciando o limite de 1/e. Justificativa: Demonstra a saturação matemática do meio compartilhado visualmente.
+    3. Pegadinhas/Dicas (Organizar/Engajar): Cartões com botões de revelar (HTML/JS). Justificativa: Força o aluno a tentar lembrar a resposta antes de ler, técnica eficaz de estudo ativo.
+    NENHUM SVG ou Mermaid JS foi utilizado, optando-se por manipulação de DOM e Canvas (Chart.js) puramente. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .chart-container { position: relative; width: 100%; max-width: 800px; margin-left: auto; margin-right: auto; height: 300px; max-height: 400px; }
+        @media (min-width: 768px) { .chart-container { height: 350px; } }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        .flip-card-inner { transition: transform 0.6s; transform-style: preserve-3d; }
+        .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back { backface-visibility: hidden; }
+        .flip-card-back { transform: rotateY(180deg); }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <nav class="w-full md:w-64 bg-white border-b md:border-r border-stone-200 flex-shrink-0 z-10 flex flex-col shadow-sm">
+        <div class="p-6 text-center border-b border-stone-100">
+            <h1 class="text-2xl font-bold text-sky-800 tracking-tight">Redes P2</h1>
+            <p class="text-xs font-semibold uppercase tracking-widest text-stone-400 mt-1">UFRJ &bull; Guia de Sobrevivência</p>
+        </div>
+        <div class="flex flex-row md:flex-col overflow-x-auto hide-scroll p-4 gap-2 flex-grow">
+            <button onclick="nav('transport')" id="btn-transport" class="nav-btn w-full text-left px-4 py-3 rounded-lg font-medium text-sm transition-colors bg-sky-50 text-sky-700 border border-sky-100 shadow-sm flex items-center justify-between group whitespace-nowrap">
+                Camada de Transporte <span>&#9656;</span>
+            </button>
+            <button onclick="nav('dataplane')" id="btn-dataplane" class="nav-btn w-full text-left px-4 py-3 rounded-lg font-medium text-sm transition-colors text-stone-600 hover:bg-stone-100 flex items-center justify-between group whitespace-nowrap">
+                Plano de Dados (Rede) <span class="opacity-0 group-hover:opacity-100 transition-opacity">&#9656;</span>
+            </button>
+            <button onclick="nav('controlplane')" id="btn-controlplane" class="nav-btn w-full text-left px-4 py-3 rounded-lg font-medium text-sm transition-colors text-stone-600 hover:bg-stone-100 flex items-center justify-between group whitespace-nowrap">
+                Plano de Controle <span class="opacity-0 group-hover:opacity-100 transition-opacity">&#9656;</span>
+            </button>
+            <button onclick="nav('linklayer')" id="btn-linklayer" class="nav-btn w-full text-left px-4 py-3 rounded-lg font-medium text-sm transition-colors text-stone-600 hover:bg-stone-100 flex items-center justify-between group whitespace-nowrap">
+                Camada de Enlace <span class="opacity-0 group-hover:opacity-100 transition-opacity">&#9656;</span>
+            </button>
+            <div class="md:mt-auto pt-4 md:border-t border-stone-100">
+                <button onclick="nav('tips')" id="btn-tips" class="nav-btn w-full text-left px-4 py-3 rounded-lg font-bold text-sm transition-colors bg-amber-100 text-amber-800 hover:bg-amber-200 flex items-center justify-center whitespace-nowrap">
+                    &#9888; Dicas Táticas
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow overflow-y-auto p-6 md:p-10 relative">
+        <div id="section-transport" class="section-content max-w-4xl mx-auto block">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-2">Camada de Transporte</h2>
+                <div class="h-1 w-20 bg-sky-600 rounded"></div>
+            </header>
+            
+            <p class="text-lg text-stone-600 mb-8 leading-relaxed">
+                Este módulo foca nos protocolos de transferência de dados confiável (GBN e SR) e no algoritmo de controle de congestionamento do TCP. Aqui você explorará visualmente a máquina de estados do TCP, as equações críticas (como a Lei da Raiz Quadrada) e os limites matemáticos para dimensionamento de janelas que costumam ser alvos de pegadinhas nas provas.
+            </p>
+
+            <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 mb-8">
+                <h3 class="text-xl font-bold text-sky-800 mb-4 flex items-center gap-2">
+                    <span class="bg-sky-100 text-sky-700 px-2 py-1 rounded text-sm">1.1</span> Go-Back-N vs Selective Repeat
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-stone-50 p-5 rounded-lg border border-stone-100">
+                        <h4 class="font-bold text-stone-800 mb-2">Go-Back-N (GBN)</h4>
+                        <ul class="list-disc pl-5 text-sm text-stone-600 space-y-2">
+                            <li><strong>Receptor simples:</strong> Sem buffer. Exige ordem estrita.</li>
+                            <li><strong>Emissor:</strong> Apenas 1 timer para o pacote mais antigo não confirmado.</li>
+                            <li><strong>ACKs Cumulativos:</strong> ACK <em>k</em> significa "recebi até <em>k</em>".</li>
+                            <li><strong>Falha:</strong> Timeout resulta na retransmissão de toda a janela.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-stone-50 p-5 rounded-lg border border-stone-100">
+                        <h4 class="font-bold text-stone-800 mb-2">Selective Repeat (SR)</h4>
+                        <ul class="list-disc pl-5 text-sm text-stone-600 space-y-2">
+                            <li><strong>Receptor inteligente:</strong> Usa buffer para pacotes fora de ordem.</li>
+                            <li><strong>Emissor:</strong> Múltiplos timers (um por pacote).</li>
+                            <li><strong>ACKs Individuais:</strong> Confirma recebimentos isolados.</li>
+                            <li>
+                                <div class="bg-amber-50 border-l-4 border-amber-400 p-2 mt-2 text-amber-800">
+                                    <strong>Regra de Ouro Matemática:</strong> A janela (J) não pode ser maior que metade do espaço de sequência (S).<br>
+                                    <code class="font-bold bg-amber-100 px-1 rounded">J &le; S/2</code>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 mb-8">
+                <h3 class="text-xl font-bold text-sky-800 mb-4 flex items-center gap-2">
+                    <span class="bg-sky-100 text-sky-700 px-2 py-1 rounded text-sm">1.2</span> O Coração do TCP
+                </h3>
+                
+                <div class="mb-6 flex flex-wrap gap-4">
+                    <div class="flex-1 min-w-[250px] bg-sky-50 border border-sky-100 rounded-lg p-4">
+                        <h4 class="font-bold text-sky-900 text-sm mb-1">Cálculo do Timeout</h4>
+                        <code class="block text-sm bg-white p-2 rounded text-sky-800 border border-sky-200 font-mono mb-2">
+                            Timeout = EstRTT + 4 &times; DevRTT
+                        </code>
+                        <p class="text-xs text-sky-700">O multiplicador 4 usa a Desigualdade de Chebyshev para uma margem robusta, evitando timeouts prematuros (retransmissões desnecessárias) ou atrasados (ociosidade).</p>
+                    </div>
+                    <div class="flex-1 min-w-[250px] bg-stone-50 border border-stone-100 rounded-lg p-4">
+                        <h4 class="font-bold text-stone-800 text-sm mb-1">Lei da Raiz Quadrada (Vazão)</h4>
+                        <code class="block text-sm bg-white p-2 rounded text-stone-800 border border-stone-200 font-mono mb-2 text-center text-lg">
+                            T &approx; MSS / (RTT &middot; &radic;L)
+                        </code>
+                        <p class="text-xs text-stone-500">Deduzida geometricamente da área do "dente de serra" do TCP. A janela (W) é inversamente proporcional à raiz da taxa de perda (L).</p>
+                    </div>
+                </div>
+
+                <h4 class="font-bold text-stone-800 mb-3">Máquina de Estados: A Dança da Janela de Congestionamento (cwnd)</h4>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="border-l-4 border-sky-400 pl-3">
+                        <p class="font-bold text-sm text-sky-700">Slow Start (Partida Lenta)</p>
+                        <p class="text-xs text-stone-600">Cresce de forma exponencial. Dobra a cada RTT. Cresce <strong>1 MSS por ACK</strong>.</p>
+                    </div>
+                    <div class="border-l-4 border-emerald-400 pl-3">
+                        <p class="font-bold text-sm text-emerald-700">Congestion Avoidance</p>
+                        <p class="text-xs text-stone-600">Crescimento linear aditivo. +1 MSS por RTT. Cresce <strong>MSS/cwnd por ACK</strong>.</p>
+                    </div>
+                    <div class="border-l-4 border-red-400 pl-3">
+                        <p class="font-bold text-sm text-red-700">Punições de Perda</p>
+                        <p class="text-xs text-stone-600"><strong>3 ACKs:</strong> Branda. cwnd cai pela metade.<br><strong>Timeout:</strong> Colapso. cwnd despenca para 1 MSS.</p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="tcpChart"></canvas>
+                </div>
+                <p class="text-center text-xs text-stone-400 mt-2">Gráfico Interativo: O padrão "Dente de Serra" do algoritmo AIMD do TCP clássico.</p>
+            </div>
+        </div>
+
+        <div id="section-dataplane" class="section-content max-w-4xl mx-auto hidden">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-2">Rede: Plano de Dados</h2>
+                <div class="h-1 w-20 bg-emerald-600 rounded"></div>
+            </header>
+            
+            <p class="text-lg text-stone-600 mb-8 leading-relaxed">
+                Neste módulo, o foco é o hardware e o processamento físico: como os roteadores leem cabeçalhos de pacotes e determinam a porta de saída. Explore as matemáticas de sub-redes, o funcionamento das tabelas de portas do NAT, o novo paradigma de correspondência centralizada (SDN) e detalhes cruciais sobre os protocolos auxiliares do IP.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 flex flex-col">
+                    <h3 class="text-xl font-bold text-emerald-800 mb-3 flex items-center gap-2">
+                        <span class="text-2xl">&#8862;</span> Subredes (VLSM / CIDR)
+                    </h3>
+                    <p class="text-sm text-stone-600 mb-4 flex-grow">O cálculo de sub-redes baseia-se no empréstimo de bits. Uma sub-rede com <code>n</code> bits dedicados a hosts comporta exatamente <strong>2<sup>n</sup> - 2</strong> dispositivos operacionais.</p>
+                    <div class="bg-stone-50 border-t border-stone-100 p-4 -mx-6 -mb-6 mt-auto rounded-b-xl">
+                        <p class="text-xs font-bold text-stone-500 uppercase tracking-wider mb-1">Tática de Prova</p>
+                        <p class="text-sm text-stone-700">Comece alocando a rede que exige <strong>mais</strong> computadores. O roteador usa sempre o <span class="font-semibold text-emerald-700">Longest Prefix Match</span> (casamento mais longo) em caso de sobreposição.</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 flex flex-col">
+                    <h3 class="text-xl font-bold text-emerald-800 mb-3 flex items-center gap-2">
+                        <span class="text-2xl">&#8646;</span> NAT (Network Address Translation)
+                    </h3>
+                    <p class="text-sm text-stone-600 mb-4 flex-grow">A solução temporária para a escassez do IPv4. Usa <strong>portas</strong> da camada de transporte para multiplexar endereços privados num IP público global.</p>
+                    
+                    <button onclick="toggleElement('nat-details')" class="text-sm font-semibold text-emerald-600 hover:text-emerald-800 text-left w-full flex justify-between items-center bg-emerald-50 px-3 py-2 rounded">
+                        Explorar Vulnerabilidades & P2P <span>&#9662;</span>
+                    </button>
+                    <div id="nat-details" class="hidden mt-3 text-sm text-stone-600 bg-stone-50 p-3 rounded border border-stone-100">
+                        <p class="mb-2"><strong>P2P e NAT (Hole Punching):</strong> O NAT bloqueia entradas não solicitadas. Para peers conectarem-se diretamente, precisam de um servidor central para "furar" o bloqueio descobrindo as portas dinâmicas.</p>
+                        <p><strong>Fingerprinting:</strong> É possível estimar quantos PCs existem atrás de um NAT observando as sequências numéricas independentes do campo <strong>IP ID</strong> do cabeçalho IP.</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 md:col-span-2">
+                    <div class="flex flex-col md:flex-row gap-6 items-center">
+                        <div class="flex-1">
+                            <h3 class="text-xl font-bold text-emerald-800 mb-2">SDN (Software-Defined Networking)</h3>
+                            <p class="text-sm text-stone-600 mb-4">A SDN revoluciona a infraestrutura ao substituir roteadores monolíticos por comutadores ágeis (switches) gerenciados centralmente. Funciona via regras de <strong>Match + Action</strong> (ex: OpenFlow).</p>
+                        </div>
+                        <div class="flex-1 w-full bg-red-50 border-2 border-red-200 border-dashed rounded-lg p-5 text-center cursor-pointer hover:bg-red-100 transition-colors" onclick="toggleElement('sdn-pegadinha')">
+                            <h4 class="text-red-800 font-bold mb-1 flex items-center justify-center gap-2">&#9888; Clique para revelar a Pegadinha Clássica</h4>
+                            <div id="sdn-pegadinha" class="hidden mt-3">
+                                <p class="text-sm text-red-900 font-medium">É FALSO afirmar que a SDN "unifica" os planos. O conceito central da SDN é justamente <strong>SEPARAR</strong> estritamente o Plano de Controle (Inteligência Central) do Plano de Dados (Hardware de roteamento).</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="font-bold text-stone-700 text-lg mb-4">Protocolos Auxiliares Rápido-Fogo</h3>
+            <div class="grid grid-cols-3 gap-4">
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-stone-200 text-center">
+                    <h4 class="font-bold text-sky-700">DHCP</h4>
+                    <p class="text-xs text-stone-500 mt-2">Usa <strong>UDP</strong>. Por que? O PC novo não tem IP, precisa enviar um Broadcast rápido. O TCP não suporta Broadcast.</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-stone-200 text-center">
+                    <h4 class="font-bold text-emerald-700">ICMP</h4>
+                    <p class="text-xs text-stone-500 mt-2">Sinaliza erros (ex: Ping). Roda direto sobre o <strong>IP</strong>. (É falso dizer que usa transporte UDP).</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-stone-200 text-center">
+                    <h4 class="font-bold text-amber-700">IPv6</h4>
+                    <p class="text-xs text-stone-500 mt-2">128 bits. Para acelerar o hardware de núcleo, ele <strong>removeu a fragmentação</strong> de pacotes nos roteadores centrais.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-controlplane" class="section-content max-w-4xl mx-auto hidden">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-2">Rede: Plano de Controle</h2>
+                <div class="h-1 w-20 bg-indigo-600 rounded"></div>
+            </header>
+            
+            <p class="text-lg text-stone-600 mb-8 leading-relaxed">
+                Este é o "cérebro" das redes: os algoritmos matemáticos e distribuídos que os roteadores utilizam para descobrir as melhores rotas em um mapa complexo. Esta seção contrasta a abordagem global do Link-State (Dijkstra) com a abordagem local e distribuída do Distance Vector (Bellman-Ford), evidenciando as vulnerabilidades de cada método.
+            </p>
+
+            <div class="grid md:grid-cols-2 gap-8 mb-8">
+                
+                <div class="bg-white border-t-4 border-indigo-500 rounded-b-xl shadow-sm p-6 relative">
+                    <div class="absolute -top-3 left-6 bg-indigo-500 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wide">Link-State / OSPF</div>
+                    <h3 class="text-2xl font-bold text-stone-800 mt-4 mb-2">Algoritmo de Dijkstra</h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <p class="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">Mecânica Visual</p>
+                            <p class="text-sm text-stone-700">O roteador possui o <strong>mapa global</strong> da rede. Ele adquire isso através da inundação (<em>flooding</em>) de informações de estado de enlace de todos os outros roteadores.</p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">Perfil Matemático</p>
+                            <p class="text-sm text-stone-700">Algoritmo <strong>Guloso (Greedy)</strong>. A cada passo, ele analisa as opções disponíveis e escolhe o caminho ótimo local imediato, construindo a árvore definitiva progressivamente.</p>
+                        </div>
+                        <div class="bg-stone-50 p-3 rounded border border-stone-100">
+                            <p class="text-xs font-bold text-red-500 uppercase tracking-wider mb-1">Falha de Convergência</p>
+                            <p class="text-sm text-stone-600">Propenso a <strong>Oscilações Severas</strong> se os custos dos enlaces forem vinculados dinamicamente ao volume de tráfego instantâneo.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white border-t-4 border-fuchsia-500 rounded-b-xl shadow-sm p-6 relative">
+                    <div class="absolute -top-3 left-6 bg-fuchsia-500 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wide">Distance Vector / BGP</div>
+                    <h3 class="text-2xl font-bold text-stone-800 mt-4 mb-2">Bellman-Ford</h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <p class="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">Mecânica Visual</p>
+                            <p class="text-sm text-stone-700">O roteador é <strong>"cego"</strong>. Ele não conhece a topologia completa. Apenas confia nas tabelas de distâncias repassadas pelos seus vizinhos diretos.</p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">Perfil Matemático</p>
+                            <p class="text-sm text-stone-700">Abordagem de <strong>Programação Dinâmica</strong>. O problema é resolvido recursivamente: o nó calcula sua rota ótima baseando-se nas subsoluções ótimas dos vizinhos.</p>
+                        </div>
+                        <div class="bg-stone-50 p-3 rounded border border-stone-100">
+                            <p class="text-xs font-bold text-red-500 uppercase tracking-wider mb-1">Falha de Convergência</p>
+                            <p class="text-sm text-stone-600">O famigerado <strong>Count-to-Infinity</strong>. Notícias ruins viajam devagar. Quedas de link geram loops numéricos onde roteadores rebatem métricas ilusórias ad infinitum.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-800 text-white rounded-xl p-6 shadow-md">
+                <h3 class="text-lg font-bold text-fuchsia-300 mb-3 flex items-center gap-2">
+                    &#9888; A Falsa Cura: Poison Reverse
+                </h3>
+                <p class="text-sm text-slate-300 mb-4 leading-relaxed">
+                    Para combater a Contagem ao Infinito, os protocolos adotam a regra do Envenenamento Reverso: <em>"Minta propositalmente que seu custo é infinito para o nó que você usa como sua própria rota de fuga"</em>.
+                </p>
+                <div class="bg-slate-900 border border-slate-700 rounded p-4 text-center">
+                    <p class="font-bold text-red-400 mb-1 uppercase tracking-wide text-xs">O Limite Teórico Cobrado na Prova</p>
+                    <p class="text-sm">O Poison Reverse <strong>SÓ RESOLVE</strong> loops estritos entre <strong>2 nós</strong>. Se a topologia formar um ciclo triangular (3 ou mais nós), a técnica fracassa integralmente, e o Count-to-Infinity acontecerá mesmo assim.</p>
+                </div>
+            </div>
+
+            <div class="mt-8 bg-white border border-stone-200 rounded-lg p-5">
+                <h3 class="font-bold text-stone-800 mb-2">BGP (Border Gateway Protocol) em Duas Frases</h3>
+                <p class="text-sm text-stone-600 mb-2">Sendo o protocolo Inter-AS da internet global, o BGP prioriza a confiabilidade rodando sobre o protocolo <strong>TCP (porta 179)</strong>. Ao contrário do OSPF, o BGP trafega o vetor de caminho completo (Path Vector), permitindo o bloqueio de rotas não por velocidade, mas por <strong>razões comerciais e geopolíticas</strong> rigorosas.</p>
+            </div>
+        </div>
+
+        <div id="section-linklayer" class="section-content max-w-4xl mx-auto hidden">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-2">Camada de Enlace</h2>
+                <div class="h-1 w-20 bg-amber-600 rounded"></div>
+            </header>
+            
+            <p class="text-lg text-stone-600 mb-8 leading-relaxed">
+                A Camada de Enlace lida com o acesso físico e a probabilidade matemática do caos. Quando vários dispositivos compartilham o mesmo meio de transmissão, como coordenamos a fala? Esta seção destrincha o comportamento probabilístico do protocolo Slotted ALOHA e seu limite de eficiência teórica na gestão de colisões de rede.
+            </p>
+
+            <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 md:p-8">
+                <div class="flex flex-col md:flex-row gap-8 items-center mb-8">
+                    <div class="flex-1">
+                        <h3 class="text-2xl font-bold text-stone-800 mb-4">A Matemática do Slotted ALOHA</h3>
+                        <p class="text-sm text-stone-600 mb-4">
+                            Em um canal compartilhado por N nós, onde cada nó tem uma probabilidade de transmitir <code>p</code>. O sucesso só ocorre no slot de tempo se <strong>exatamente um</strong> nó transmite, e os <code>N-1</code> restantes permanecem em silêncio <code>(1-p)</code>.
+                        </p>
+                        <div class="bg-amber-50 border border-amber-200 rounded p-4 text-center">
+                            <p class="text-xs text-amber-700 font-bold uppercase tracking-wider mb-2">Fórmula da Probabilidade de Sucesso</p>
+                            <code class="text-lg font-mono text-amber-900">
+                                Prob = N &middot; p &middot; (1 - p)<sup>N-1</sup>
+                            </code>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-1 bg-stone-50 border border-stone-100 rounded-lg p-6 text-center shadow-inner">
+                        <p class="text-stone-500 font-bold text-sm uppercase mb-2">O Limite de Eficiência Máxima</p>
+                        <p class="text-5xl font-bold text-amber-600 mb-2">1/e</p>
+                        <p class="text-lg font-semibold text-stone-700">&approx; 37%</p>
+                        <p class="text-xs text-stone-400 mt-4 leading-tight">Quando o número de nós tende ao infinito, a física da rede dita que quase 2/3 da capacidade do canal é inevitavelmente perdida em colisões de sinais ou slots vazios.</p>
+                    </div>
+                </div>
+
+                <div class="chart-container mt-6">
+                    <canvas id="alohaChart"></canvas>
+                </div>
+                <p class="text-center text-xs text-stone-400 mt-2">Gráfico Interativo: Eficiência do canal Slotted ALOHA em função da probabilidade de transmissão p (para diferentes tamanhos de rede N).</p>
+            </div>
+        </div>
+
+        <div id="section-tips" class="section-content max-w-4xl mx-auto hidden">
+            <header class="mb-8 text-center">
+                <h2 class="text-4xl font-bold text-stone-800 mb-3">&#127919; Dicas Táticas</h2>
+                <p class="text-stone-500 uppercase tracking-widest text-sm font-bold">Resumo Mental Pró-Prova</p>
+            </header>
+
+            <p class="text-lg text-center text-stone-600 mb-10 max-w-2xl mx-auto">
+                Na hora da prova discursiva, a memória de trabalho conta muito. Passe o mouse ou toque nos cartões abaixo para revisar instantaneamente as "armadilhas" mais testadas na P2.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 perspective-1000">
+                <div class="flip-card h-48 cursor-pointer" onclick="this.classList.toggle('flipped')">
+                    <div class="flip-card-inner relative w-full h-full rounded-xl shadow-md">
+                        <div class="flip-card-front absolute w-full h-full bg-white border border-sky-200 rounded-xl flex flex-col items-center justify-center p-4 text-center">
+                            <span class="text-4xl mb-2 text-sky-500">&#128200;</span>
+                            <h3 class="font-bold text-stone-800">Caiu Queda no TCP?</h3>
+                            <p class="text-xs text-sky-600 mt-2 font-medium">Lembre da diferença colossal...</p>
+                        </div>
+                        <div class="flip-card-back absolute w-full h-full bg-sky-700 text-white rounded-xl flex items-center justify-center p-6 text-center border border-sky-800">
+                            <p class="text-sm font-medium"><strong>Timeout:</strong> Janela zera (1 MSS). Colapso total.<br><br><strong>3 ACKs:</strong> Janela cai apenas pela metade. Congestionamento leve.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flip-card h-48 cursor-pointer" onclick="this.classList.toggle('flipped')">
+                    <div class="flip-card-inner relative w-full h-full rounded-xl shadow-md">
+                        <div class="flip-card-front absolute w-full h-full bg-white border border-emerald-200 rounded-xl flex flex-col items-center justify-center p-4 text-center">
+                            <span class="text-4xl mb-2 text-emerald-500">&#9881;</span>
+                            <h3 class="font-bold text-stone-800">Caiu SDN?</h3>
+                            <p class="text-xs text-emerald-600 mt-2 font-medium">Conceito base de arquitetura...</p>
+                        </div>
+                        <div class="flip-card-back absolute w-full h-full bg-emerald-800 text-white rounded-xl flex items-center justify-center p-6 text-center border border-emerald-900">
+                            <p class="text-sm font-medium">A SDN <strong>SEPARA</strong> (não unifica) o Controle e os Dados. O processamento físico vira apenas regras genéricas de <em>Match+Action</em> delegadas pela central.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flip-card h-48 cursor-pointer" onclick="this.classList.toggle('flipped')">
+                    <div class="flip-card-inner relative w-full h-full rounded-xl shadow-md">
+                        <div class="flip-card-front absolute w-full h-full bg-white border border-indigo-200 rounded-xl flex flex-col items-center justify-center p-4 text-center">
+                            <span class="text-4xl mb-2 text-indigo-500">&#128221;</span>
+                            <h3 class="font-bold text-stone-800">Tabela de Dijkstra</h3>
+                            <p class="text-xs text-indigo-600 mt-2 font-medium">Regra de montagem na folha...</p>
+                        </div>
+                        <div class="flip-card-back absolute w-full h-full bg-indigo-800 text-white rounded-xl flex items-center justify-center p-6 text-center border border-indigo-900">
+                            <p class="text-sm font-medium">Faça com calma. Na linha atual, circule o menor valor global restante, desça com ele para a coluna N', e atualize SÓ quem é vizinho físico direto deste nó vencedor.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flip-card h-48 cursor-pointer" onclick="this.classList.toggle('flipped')">
+                    <div class="flip-card-inner relative w-full h-full rounded-xl shadow-md">
+                        <div class="flip-card-front absolute w-full h-full bg-white border border-fuchsia-200 rounded-xl flex flex-col items-center justify-center p-4 text-center">
+                            <span class="text-4xl mb-2 text-fuchsia-500">&#128269;</span>
+                            <h3 class="font-bold text-stone-800">Equação Bellman-Ford</h3>
+                            <p class="text-xs text-fuchsia-600 mt-2 font-medium">O erro mais comum do aluno...</p>
+                        </div>
+                        <div class="flip-card-back absolute w-full h-full bg-fuchsia-900 text-white rounded-xl flex items-center justify-center p-6 text-center border border-fuchsia-950">
+                            <p class="text-sm font-medium">O roteador NÃO escolhe cegamente o vizinho que promete a menor distância absoluta. Ele calcula e escolhe o Mínimo da SOMA: <em>(Custo_do_Meu_Cabo + Distância_do_Vizinho)</em>.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-12 text-center">
+                <p class="text-xl font-bold text-amber-600 uppercase tracking-widest mb-2">Boa Prova!</p>
+                <p class="text-stone-500">Lembre-se da regra de ouro: Justifique cada item com no mínimo 2 frases completas.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const navState = {
+            current: 'transport',
+            chartsRendered: {
+                transport: false,
+                linklayer: false
+            }
+        };
+
+        let tcpChartInstance = null;
+        let alohaChartInstance = null;
+
+        function nav(sectionId) {
+            document.querySelectorAll('.section-content').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block', 'animate-fadeIn');
+            });
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-50', 'text-sky-700', 'border-sky-100', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-100', 'bg-indigo-50', 'text-indigo-700', 'border-indigo-100', 'bg-amber-50', 'text-amber-700', 'border-amber-100', 'shadow-sm', 'font-bold');
+                if(btn.id !== 'btn-tips') btn.classList.add('text-stone-600');
+            });
+
+            const activeSection = document.getElementById(`section-${sectionId}`);
+            activeSection.classList.remove('hidden');
+            activeSection.classList.add('block');
+            
+            const btn = document.getElementById(`btn-${sectionId}`);
+            btn.classList.remove('text-stone-600');
+            
+            if(sectionId === 'transport') btn.classList.add('bg-sky-50', 'text-sky-700', 'border-sky-100', 'shadow-sm');
+            else if(sectionId === 'dataplane') btn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-100', 'shadow-sm');
+            else if(sectionId === 'controlplane') btn.classList.add('bg-indigo-50', 'text-indigo-700', 'border-indigo-100', 'shadow-sm');
+            else if(sectionId === 'linklayer') btn.classList.add('bg-amber-50', 'text-amber-700', 'border-amber-100', 'shadow-sm');
+            else if(sectionId === 'tips') btn.classList.add('shadow-sm');
+
+            navState.current = sectionId;
+
+            if (sectionId === 'transport' && !navState.chartsRendered.transport) {
+                setTimeout(renderTCPChart, 100); 
+                navState.chartsRendered.transport = true;
+            } else if (sectionId === 'linklayer' && !navState.chartsRendered.linklayer) {
+                setTimeout(renderALOHAChart, 100);
+                navState.chartsRendered.linklayer = true;
+            }
+        }
+
+        function toggleElement(id) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        function renderTCPChart() {
+            if (tcpChartInstance) tcpChartInstance.destroy();
+            const ctx = document.getElementById('tcpChart').getContext('2d');
+            
+            const labels = Array.from({length: 25}, (_, i) => i + 1);
+            const data = [1, 2, 4, 8, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 4, 8, 9, 10, 5, 6, 7, 8, 9, 10, 11];
+            
+            tcpChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Janela de Congestionamento (cwnd)',
+                        data: data,
+                        borderColor: '#0284c7', 
+                        backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1,
+                        pointBackgroundColor: '#0284c7',
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Inter' } } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) { label += ': '; }
+                                    if (context.parsed.y !== null) { label += context.parsed.y + ' MSS'; }
+                                    return label;
+                                },
+                                afterLabel: function(context) {
+                                    const val = context.parsed.y;
+                                    const prev = context.dataIndex > 0 ? context.chart.data.datasets[0].data[context.dataIndex - 1] : null;
+                                    if (!prev) return 'Fase: Slow Start';
+                                    if (val === 1 && prev > 1) return '⚠️ DROP: Timeout (Colapso)';
+                                    if (val < prev && val > 1) return '⚠️ DROP: 3 ACKs Duplicados';
+                                    if (val === prev * 2 || (prev===1 && val===2)) return 'Fase: Slow Start (Exp)';
+                                    return 'Fase: Congestion Avoidance (Linear)';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { title: { display: true, text: 'Ciclos RTT', font: { family: 'Inter', size: 12 } } },
+                        y: { title: { display: true, text: 'Tamanho (MSS)', font: { family: 'Inter', size: 12 } }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function renderALOHAChart() {
+            if (alohaChartInstance) alohaChartInstance.destroy();
+            const ctx = document.getElementById('alohaChart').getContext('2d');
+            
+            const labels = [];
+            const dataN2 = [];
+            const dataN5 = [];
+            const dataN10 = [];
+            const dataLimit = [];
+            
+            for(let p = 0; p <= 1; p += 0.05) {
+                labels.push(p.toFixed(2));
+                dataN2.push(2 * p * Math.pow((1-p), 1));
+                dataN5.push(5 * p * Math.pow((1-p), 4));
+                dataN10.push(10 * p * Math.pow((1-p), 9));
+                dataLimit.push(0.3678); 
+            }
+
+            alohaChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'N = 2', data: dataN2, borderColor: '#d97706', borderWidth: 1, tension: 0.4, pointRadius: 0 },
+                        { label: 'N = 5', data: dataN5, borderColor: '#ea580c', borderWidth: 2, tension: 0.4, pointRadius: 0 },
+                        { label: 'N = 10', data: dataN10, borderColor: '#9a3412', borderWidth: 2, tension: 0.4, pointRadius: 0 },
+                        { label: 'Limite 1/e (~37%)', data: dataLimit, borderColor: '#44403c', borderDash: [5, 5], borderWidth: 1, pointRadius: 0 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { family: 'Inter' } } },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        x: { title: { display: true, text: 'Probabilidade de Transmissão (p)', font: { family: 'Inter' } }, maxTicksLimit: 10 },
+                        y: { title: { display: true, text: 'Eficiência (Sucesso)', font: { family: 'Inter' } }, min: 0, max: 0.6 }
+                    }
+                }
+            });
+        }
+
+        window.onload = () => {
+            setTimeout(renderTCPChart, 200); 
+            navState.chartsRendered.transport = true;
+        };
+    </script>
+</body>
+</html>
